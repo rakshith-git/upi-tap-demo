@@ -9,8 +9,10 @@ const enc=o=>Object.entries(o).filter(e=>e[1]).map(([k,v])=>k+"="+encodeURICompo
 const paise=(q,t)=>Math.round(Number(t||0)*100)+q.reduce((s,n,i)=>s+n*ITEMS[i][2]*100,0);
 const money=p=>p%100?(p/100).toFixed(2):String(p/100);
 const words=(q,t)=>[...q.flatMap((n,i)=>n?[n+" "+ITEMS[i][3]]:[]),...(Number(t)?["₹"+money(Math.round(t*100))+" extra"]:[])].join(", ");
+// Each button opens its own app: a named package on Android, the app's own scheme on iPhone.
+const APPS={gpay:["GPay","com.google.android.apps.nbu.paisa.user","tez://upi/pay?"],phonepe:["PhonePe","com.phonepe.app","phonepe://pay?"]};
 function link(p,app){const q=enc({pa:shop.pa,pn:shop.pn,mc:shop.mc,am:(p/100).toFixed(2),cu:"INR"});
-  return ({gpay:"gpay://upi/pay?",phonepe:"phonepe://pay?",paytm:"paytmmp://pay?"}[app]||"upi://pay?")+q}
+  return ios?APPS[app][2]+q:`intent://pay?${q}#Intent;scheme=upi;package=${APPS[app][1]};end`}
 function readShop(){const p=new URLSearchParams(location.hash.slice(1)),pa=p.get("pa")||"",mc=p.get("mc")||"";
   shop=valid(pa)?{pa,pn:(p.get("pn")||"").slice(0,60),mc:/^\d{4}$/.test(mc)?mc:""}:{};
   $("payee").replaceChildren();if(shop.pa){const b=document.createElement("b");b.textContent=shop.pn||"Pays";$("payee").append(b,shop.pa)}else $("payee").textContent="Add UPI ID";
@@ -42,12 +44,12 @@ function tray(list,drop){const want=[...list],keep=[];
     else e.el.style.transform=to});
   if(drop&&want.length)go($("lip"),[{transform:"none"},{transform:"none",offset:.36},{transform:"translateY(3px)",offset:.5},{transform:"none"}],{duration:430})}
 let shownT="";const typed_=()=>shownT;
-function draw(drop){const c=current(),own=!!c&&c.q===qty,bar=$("bar");
+function draw(drop){const c=current(),own=!!c&&c.q===qty;
   B.classList.toggle("none",!c);roll(c?c.p:0);
   let list=[];if(c){list=own?[...seq]:c.q.flatMap((n,i)=>Array(n).fill(i));if(Number(c.t)){shownT=c.t;list.push("t")}}
   tray(list.length>30?list.slice(-30):list,drop&&own);
   $("hint").style.opacity=c||typing()?0:1;$("last").hidden=!c||own;if(c&&!own)$("last").textContent=c.label;
-  if(c){bar.href=shop.pa?link(c.p,ios&&store.get("app","")):"#";bar.setAttribute("aria-label",`${own?"":c.label+": "}${words(c.q,c.t)}. Continue with ₹${money(c.p)}`)}else{bar.removeAttribute("href");bar.removeAttribute("aria-label")}}
+  for(const k in APPS){const a=$(k);if(c){a.href=shop.pa?link(c.p,k):"#";a.setAttribute("aria-label",`${own?"":c.label+": "}${words(c.q,c.t)}. Pay ₹${money(c.p)} with ${APPS[k][0]}`)}else{a.removeAttribute("href");a.removeAttribute("aria-label")}}}
 // Each food moves the way that food would.
 const sq=[{transform:"none"},{transform:"scale(1.1,.86)",offset:.2},{transform:"translateY(-9px) scale(.95,1.07)",offset:.46},{transform:"scale(1.04,.95)",offset:.74},{transform:"none"}];
 const MOVE={chai:[["",sq],[".a",[{transform:"none"},{transform:"rotate(-7deg)",offset:.25},{transform:"rotate(6deg)",offset:.55},{transform:"rotate(-3deg)",offset:.8},{transform:"none"}],700]],
@@ -77,10 +79,7 @@ function leave(){els.forEach((e,i)=>go(e.el.firstChild,[{transform:"none"},{tran
 function back(){els.forEach(e=>e.el.firstChild.getAnimations().forEach(a=>a.cancel()))}
 addEventListener("pageshow",back);addEventListener("resize",()=>{reels="";draw()});
 function remember(c){const q={};c.q.forEach((n,i)=>{if(n)q[ITEMS[i][0]]=n});const k="orders:"+shop.pa;store.set(k,[...store.get(k,[]),{q,t:c.t}].slice(-20))}
-$("bar").onclick=e=>{const c=current();if(!c||!shop.pa){e.preventDefault();if(c)setup();return}
-  if(ios&&!store.get("app","")){e.preventDefault();document.querySelectorAll(".app").forEach(a=>{a.href=link(c.p,a.dataset.app);a.onclick=()=>{store.set("app",a.dataset.app);remember(c);$("apps").close();draw();leave()}});$("apps").showModal();return}
-  buzz(14);remember(c);leave()};
-$("switch").hidden=!ios;$("switch").onclick=()=>{store.set("app","");draw();$("switch").textContent="We'll ask next time"};
+for(const k in APPS)$(k).onclick=e=>{const c=current();if(!c||!shop.pa){e.preventDefault();if(c)setup();return}buzz(14);remember(c);leave()};
 document.querySelectorAll("dialog").forEach(d=>d.onclick=e=>{if(e.target===d)d.close()});
 function setup(){$("pa").value=shop.pa||"";$("pn").value=shop.pn||"";$("qr").hidden=$("err").hidden=true;$("own").showModal()}
 $("payee").onclick=setup;
