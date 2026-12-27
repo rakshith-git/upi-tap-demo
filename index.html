@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Tap to Pay Demo</title>
+<style>
+/* One phone column: amount, keypad, menu, pay bar. System fonts so it loads fast on weak data. */
+:root{--bg:#f3f6f8;--card:#fff;--fg:#12263a;--mute:#566878;--line:#d5dee5;--accent:#0b5c8a;--on:#fff;--mark:#ffd166;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1820;--card:#182631;--fg:#e8eff4;--mute:#9db0bf;--line:#2c3e4c;--accent:#7cc4ee;--on:#0b1a25;--mark:#ffd166;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding:16px 16px 190px;display:grid;gap:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header>div{min-width:0}h1{font-size:18px;margin:0;overflow-wrap:anywhere}h2{font-size:16px;margin:0}
+small{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:46px;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+#total{font-size:52px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.sum{text-align:center}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.keys button{font-size:22px;min-height:52px}
+#menu{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#menu button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;min-height:62px}
+#menu small{display:block}#menu b{background:var(--mark);color:#12263a;border-radius:6px;padding:2px 8px}
+.row{display:flex;justify-content:space-between;align-items:center}
+form{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px}
+label{display:grid;gap:4px;font-size:14px}input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px}
+.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:650}
+#err{color:var(--fg);font-weight:600;margin:0}
+#qr{display:grid;justify-items:center;gap:8px}#qr img{background:#fff;width:220px;height:220px;image-rendering:pixelated}
+footer{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+footer>div{max-width:408px;margin:auto;display:grid;gap:8px}
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+footer a{display:grid;place-items:center;min-height:46px;border-radius:10px;border:1px solid var(--line);color:var(--fg);text-decoration:none;font-weight:600}
+footer a.primary{color:var(--on);border-color:var(--accent)}
+footer a[aria-disabled=true]{opacity:.45}#note{text-align:center}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1 id="shop">Sample Cafe</h1><small id="payee">No UPI ID added yet</small></div><button id="edit" type="button">Set up</button></header>
+<form id="setup" hidden>
+<h2>Who gets the money?</h2>
+<label for="pa">UPI ID, or the full upi:// text from the shop's QR<input id="pa" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="shopname@bank"></label>
+<label for="pn">Name on the UPI account<input id="pn" autocomplete="off" maxlength="60" placeholder="Shop name"></label>
+<p id="err" role="alert" hidden></p>
+<button class="primary">Save and make QR</button>
+<div id="qr" hidden><img id="qrimg" alt="QR code for this shop's page"><small>Scan this from GPay, PhonePe or Paytm</small><button id="close" type="button">Done</button></div>
+</form>
+<div class="sum"><div id="total" aria-live="polite">₹0</div><small id="parts">Type the amount or tap items below</small></div>
+<div class="keys" id="keys"></div>
+<div class="row"><h2>Sample menu</h2><button id="clear" type="button">Clear</button></div>
+<div id="menu"></div>
+</main>
+<footer><div>
+<a id="any" class="primary">Pay</a>
+<div class="apps"><a id="gpay">GPay</a><a id="phonepe">PhonePe</a><a id="paytm">Paytm</a></div>
+<small id="note">Demo page. Payments are real.</small>
+</div></footer>
+<script>
+const $=id=>document.getElementById(id);
+const ITEMS=[["Chai",15],["Filter coffee",25],["Samosa",20],["Vada pav",30],["Masala dosa",80],["Veg sandwich",60],["Cold coffee",70],["Water bottle",20]];
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const qty=ITEMS.map(()=>0);let typed="",shop={pa:"",pn:"",mc:""};
+const valid=s=>/^[a-z0-9._-]{2,}@[a-z0-9.-]{2,}$/i.test(s);
+function readHash(){const p=new URLSearchParams(location.hash.slice(1));const pa=p.get("pa")||"";
+  shop=valid(pa)?{pa,pn:(p.get("pn")||"").slice(0,60),mc:/^\d{4}$/.test(p.get("mc")||"")?p.get("mc"):""}:{pa:"",pn:"",mc:""}}
+const enc=o=>Object.entries(o).filter(e=>e[1]).map(([k,v])=>k+"="+encodeURIComponent(v).replace(/%40/g,"@")).join("&");
+const paise=()=>Math.round(Number(typed||0)*100)+ITEMS.reduce((s,x,i)=>s+x[1]*100*qty[i],0);
+const rupees=p=>"₹"+(p/100).toLocaleString("en-IN",{minimumFractionDigits:p%100?2:0,maximumFractionDigits:2});
+function links(p){const q=enc({pa:shop.pa,pn:shop.pn,mc:shop.mc,am:(p/100).toFixed(2),cu:"INR"});
+  const droid=pkg=>"intent://pay?"+q+"#Intent;scheme=upi;package="+pkg+";end";
+  return{any:"upi://pay?"+q,
+    gpay:ios?"gpay://upi/pay?"+q:droid("com.google.android.apps.nbu.paisa.user"),
+    phonepe:ios?"phonepe://pay?"+q:droid("com.phonepe.app"),
+    paytm:ios?"paytmmp://pay?"+q:droid("net.one97.paytm")}}
+function draw(){
+  const p=paise(),ready=p>0&&shop.pa,l=links(p);
+  $("shop").textContent=shop.pn||"Sample Cafe";$("payee").textContent=shop.pa?"Pays "+shop.pa:"No UPI ID added yet";
+  $("total").textContent=rupees(p);
+  const n=qty.reduce((a,b)=>a+b,0);
+  $("parts").textContent=n?n+(n>1?" items":" item")+(Number(typed)?" + "+rupees(Math.round(Number(typed)*100))+" typed":""):"Type the amount or tap items below";
+  document.querySelectorAll("#menu button").forEach((b,i)=>{const t=b.querySelector("b");t.hidden=!qty[i];t.textContent="×"+qty[i]});
+  for(const k in l){const a=$(k);if(ready){a.href=l[k];a.removeAttribute("aria-disabled")}else{a.removeAttribute("href");a.setAttribute("aria-disabled","true")}}
+  $("any").textContent=!shop.pa?"Set up a UPI ID to pay":p?"Pay "+rupees(p):"Enter an amount";
+  $("any").hidden=ios&&!!ready;
+  $("note").textContent=ios&&ready?"Choose your app. Payments are real.":"Demo page. Payments are real.";
+}
+["1","2","3","4","5","6","7","8","9",".","0","⌫"].forEach(k=>{const b=document.createElement("button");b.type="button";b.textContent=k;if(k==="⌫")b.setAttribute("aria-label","Delete last digit");
+  b.onclick=()=>{const t=k==="⌫"?typed.slice(0,-1):typed+k;if(/^\d{0,5}(\.\d{0,2})?$/.test(t))typed=t;draw()};$("keys").append(b)});
+ITEMS.forEach(([name,price],i)=>{const b=document.createElement("button");b.type="button";const s=document.createElement("span"),m=document.createElement("small"),c=document.createElement("b");
+  s.textContent=name;m.textContent="₹"+price;s.append(m);b.append(s,c);b.onclick=()=>{qty[i]++;draw()};$("menu").append(b)});
+$("clear").onclick=()=>{typed="";qty.fill(0);draw()};
+function openSetup(){$("pa").value=shop.pa;$("pn").value=shop.pn;$("qr").hidden=true;$("setup").hidden=false;scrollTo(0,0);$("pa").focus()}
+$("edit").onclick=openSetup;$("close").onclick=()=>{$("setup").hidden=true};
+$("any").onclick=e=>{if(!shop.pa){e.preventDefault();openSetup()}};
+$("setup").onsubmit=e=>{e.preventDefault();let pa=$("pa").value.trim(),pn=$("pn").value.trim(),mc="";
+  if(/^upi:/i.test(pa)){const q=new URLSearchParams(pa.split("?")[1]||"");pa=(q.get("pa")||"").trim();pn=pn||q.get("pn")||"";mc=q.get("mc")||""}
+  else if(pa===shop.pa)mc=shop.mc;
+  const ok=valid(pa);$("err").hidden=ok;if(!ok){$("err").textContent="That doesn't look like a UPI ID. It should look like name@bank.";return}
+  history.replaceState(null,"","#"+enc({pa,pn,mc}));readHash();draw();showQR()};
+function showQR(){const go=()=>{const q=qrcode(0,"M");q.addData(location.href);q.make();$("qrimg").src=q.createDataURL(6,24);$("qr").hidden=false};
+  if(window.qrcode)return go();const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";s.onload=go;
+  s.onerror=()=>{$("err").textContent="Saved, but the QR didn't load. Check your connection and save again.";$("err").hidden=false};document.head.append(s)}
+onhashchange=()=>{readHash();draw()};readHash();draw();
+</script>
+</body>
+</html>
