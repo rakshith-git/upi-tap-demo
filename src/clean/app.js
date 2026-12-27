@@ -9,10 +9,15 @@ const enc=o=>Object.entries(o).filter(e=>e[1]).map(([k,v])=>k+"="+encodeURICompo
 const paise=(q,t)=>Math.round(Number(t||0)*100)+q.reduce((s,n,i)=>s+n*ITEMS[i][2]*100,0);
 const money=p=>p%100?(p/100).toFixed(2):String(p/100);
 const words=(q,t)=>[...q.flatMap((n,i)=>n?[n+" "+ITEMS[i][3]]:[]),...(Number(t)?["₹"+money(Math.round(t*100))+" extra"]:[])].join(", ");
-// Each button opens its own app: a named package on Android, the app's own scheme on iPhone.
-const APPS={gpay:["GPay","com.google.android.apps.nbu.paisa.user","tez://upi/pay?"],phonepe:["PhonePe","com.phonepe.app","phonepe://pay?"]};
-function link(p,app){const q=enc({pa:shop.pa,pn:shop.pn,mc:shop.mc,am:(p/100).toFixed(2),cu:"INR"});
-  return ios?APPS[app][2]+q:`intent://pay?${q}#Intent;scheme=upi;package=${APPS[app][1]};end`}
+// The payment travels as a QR picture handed to the UPI app. It is drawn ahead of time so the tap is instant.
+const CAP=200000;let pic=null,picFor="",picUrl="",timer=0;
+const payText=p=>"upi://pay?"+enc({pa:shop.pa,pn:shop.pn,mc:shop.mc,am:(p/100).toFixed(2),cu:"INR"});
+function paint(p){const t=payText(p);if(t===picFor&&pic)return pic;if(!window.qrcode)return null;
+  const q=qrcode(0,"M");q.addData(t);q.make();const n=q.getModuleCount(),z=16,c=document.createElement("canvas");c.width=c.height=(n+8)*z;const x=c.getContext("2d");
+  x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#000";for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+4)*z,(r+4)*z,z,z);
+  const u=c.toDataURL("image/png"),b=atob(u.split(",")[1]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
+  pic=new File([a],"pay-qr.png",{type:"image/png"});picFor=t;picUrl=u;return pic}
+const warm=()=>{clearTimeout(timer);timer=setTimeout(()=>{const c=current();if(c&&shop.pa&&c.p<=CAP)paint(c.p)},180)};
 function readShop(){const p=new URLSearchParams(location.hash.slice(1)),pa=p.get("pa")||"",mc=p.get("mc")||"";
   shop=valid(pa)?{pa,pn:(p.get("pn")||"").slice(0,60),mc:/^\d{4}$/.test(mc)?mc:""}:{};
   $("payee").replaceChildren();if(shop.pa){const b=document.createElement("b");b.textContent=shop.pn||"Pays";$("payee").append(b,shop.pa)}else $("payee").textContent="Add UPI ID";
@@ -49,7 +54,8 @@ function draw(drop){const c=current(),own=!!c&&c.q===qty;
   let list=[];if(c){list=own?[...seq]:c.q.flatMap((n,i)=>Array(n).fill(i));if(Number(c.t)){shownT=c.t;list.push("t")}}
   tray(list.length>30?list.slice(-30):list,drop&&own);
   $("hint").style.opacity=c||typing()?0:1;$("last").hidden=!c||own;if(c&&!own)$("last").textContent=c.label;
-  for(const k in APPS){const a=$(k);if(c){a.href=shop.pa?link(c.p,k):"#";a.setAttribute("aria-label",`${own?"":c.label+": "}${words(c.q,c.t)}. Pay ₹${money(c.p)} with ${APPS[k][0]}`)}else{a.removeAttribute("href");a.removeAttribute("aria-label")}}}
+  const big=!!c&&c.p>CAP;$("pay").classList.toggle("off",!c||big);$("send").textContent=big?"₹2,000 is the limit":"Choose UPI app";
+  $("send").setAttribute("aria-label",c&&!big?`${own?"":c.label+": "}${words(c.q,c.t)}. Pay ₹${money(c.p)}, choose UPI app`:$("send").textContent);warm()}
 // Each food moves the way that food would.
 const sq=[{transform:"none"},{transform:"scale(1.1,.86)",offset:.2},{transform:"translateY(-9px) scale(.95,1.07)",offset:.46},{transform:"scale(1.04,.95)",offset:.74},{transform:"none"}];
 const MOVE={chai:[["",sq],[".a",[{transform:"none"},{transform:"rotate(-7deg)",offset:.25},{transform:"rotate(6deg)",offset:.55},{transform:"rotate(-3deg)",offset:.8},{transform:"none"}],700]],
@@ -79,7 +85,15 @@ function leave(){els.forEach((e,i)=>go(e.el.firstChild,[{transform:"none"},{tran
 function back(){els.forEach(e=>e.el.firstChild.getAnimations().forEach(a=>a.cancel()))}
 addEventListener("pageshow",back);addEventListener("resize",()=>{reels="";draw()});
 function remember(c){const q={};c.q.forEach((n,i)=>{if(n)q[ITEMS[i][0]]=n});const k="orders:"+shop.pa;store.set(k,[...store.get(k,[]),{q,t:c.t}].slice(-20))}
-for(const k in APPS)$(k).onclick=e=>{const c=current();if(!c||!shop.pa){e.preventDefault();if(c)setup();return}buzz(14);remember(c);leave()};
+function ready(){const c=current();if(!c||c.p>CAP)return null;if(!shop.pa){setup();return null}return c}
+function showPic(c){if(!paint(c.p))return;$("shot").src=$("save").href=picUrl;$("shotsum").textContent="₹"+money(c.p);$("saved").textContent="Save it, then pick it from the gallery in your UPI app's scanner.";$("pics").showModal()}
+let busy=false;
+$("send").onclick=async()=>{const c=ready();if(!c||busy)return;const f=paint(c.p);if(!f)return;
+  if(!navigator.canShare||!navigator.canShare({files:[f]})){showPic(c);return}
+  buzz(14);busy=true;try{await navigator.share({files:[f]});remember(c);leave()}catch(e){if(e.name!=="AbortError")showPic(c)}busy=false};
+$("show").onclick=()=>{const c=ready();if(c)showPic(c)};
+$("save").onclick=()=>{const c=current();if(c)remember(c);$("saved").textContent="Saved. Open your UPI app's scanner, tap the gallery icon and pick it."};
+$("done").onclick=()=>$("pics").close();
 document.querySelectorAll("dialog").forEach(d=>d.onclick=e=>{if(e.target===d)d.close()});
 function setup(){$("pa").value=shop.pa||"";$("pn").value=shop.pn||"";$("qr").hidden=$("err").hidden=true;$("own").showModal()}
 $("payee").onclick=setup;
@@ -88,7 +102,9 @@ $("form").onsubmit=e=>{e.preventDefault();let pa=$("pa").value.trim(),pn=$("pn")
   $("err").hidden=valid(pa);if(!valid(pa)){$("err").textContent="A UPI ID looks like name@bank.";return}
   history.replaceState(null,"","#"+enc({pa,pn,mc}));readShop();draw();
   const go=()=>{const q=qrcode(0,"M");q.addData(location.href);q.make();$("qrimg").src=q.createDataURL(6,24);$("qr").hidden=false};
-  if(window.qrcode)return go();const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js";s.onload=go;s.onerror=()=>{$("err").textContent="Saved. The QR needs a connection, so save again when you're online.";$("err").hidden=false};document.head.append(s)};
+  if(window.qrcode)go()};
 addEventListener("hashchange",()=>{readShop();draw()});
 readShop();draw();
 if("serviceWorker"in navigator&&location.protocol==="https:"){navigator.serviceWorker.onmessage=e=>{if(e.data==="new"&&!touched)location.reload()};addEventListener("load",()=>navigator.serviceWorker.register("sw.js"))}
+
+{const q=document.createElement("script");q.src="qr.js";q.onload=warm;document.head.append(q)}
