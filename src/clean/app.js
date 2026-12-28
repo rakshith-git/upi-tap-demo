@@ -54,8 +54,9 @@ function draw(drop){const c=current(),own=!!c&&c.q===qty;
   let list=[];if(c){list=own?[...seq]:c.q.flatMap((n,i)=>Array(n).fill(i));if(Number(c.t)){shownT=c.t;list.push("t")}}
   tray(list.length>30?list.slice(-30):list,drop&&own);
   $("hint").style.opacity=c||typing()?0:1;$("last").hidden=!c||own;if(c&&!own)$("last").textContent=c.label;
-  const big=!!c&&c.p>CAP;$("pay").classList.toggle("off",!c||big);$("send").textContent=big?"₹2,000 is the limit":"Choose UPI app";
-  $("send").setAttribute("aria-label",c&&!big?`${own?"":c.label+": "}${words(c.q,c.t)}. Pay ₹${money(c.p)}, choose UPI app`:$("send").textContent);warm()}
+  const big=!!c&&c.p>CAP;$("send").classList.toggle("off",!c||big);$("open").classList.toggle("off",!c);$("send").lastChild.textContent=big?"₹2,000 is the limit":"Amount filled in";
+  const what=c?`${own?"":c.label+": "}${words(c.q,c.t)}. Pay ₹${money(c.p)} with `:"";
+  $("send").setAttribute("aria-label",what+"Google Pay. "+$("send").lastChild.textContent);$("open").setAttribute("aria-label",what+"PhonePe. Scan the shop's QR");warm()}
 // Each food moves the way that food would.
 const sq=[{transform:"none"},{transform:"scale(1.1,.86)",offset:.2},{transform:"translateY(-9px) scale(.95,1.07)",offset:.46},{transform:"scale(1.04,.95)",offset:.74},{transform:"none"}];
 const MOVE={chai:[["",sq],[".a",[{transform:"none"},{transform:"rotate(-7deg)",offset:.25},{transform:"rotate(6deg)",offset:.55},{transform:"rotate(-3deg)",offset:.8},{transform:"none"}],700]],
@@ -86,10 +87,15 @@ function back(){els.forEach(e=>e.el.firstChild.getAnimations().forEach(a=>a.canc
 addEventListener("pageshow",back);addEventListener("resize",()=>{reels="";draw()});
 function remember(c){const q={};c.q.forEach((n,i)=>{if(n)q[ITEMS[i][0]]=n});const k="orders:"+shop.pa;store.set(k,[...store.get(k,[]),{q,t:c.t}].slice(-20))}
 function ready(){const c=current();if(!c||c.p>CAP)return null;if(!shop.pa){setup();return null}return c}
-let busy=false;const say=t=>{$("send").textContent=t;setTimeout(()=>draw(),2600)};
+let busy=false;const say=t=>{$("send").lastChild.textContent=t;setTimeout(()=>draw(),2600)};
 $("send").onclick=async()=>{const c=ready();if(!c||busy)return;const f=paint(c.p);if(!f)return;
   if(!navigator.canShare||!navigator.canShare({files:[f]})){say("Open this page in Chrome");return}
   buzz(14);busy=true;try{await navigator.share({files:[f]});remember(c);leave()}catch(e){if(e.name!=="AbortError")say("Didn't open. Tap again")}busy=false};
+// PhonePe can't read a shared picture, so this only opens the app. If the plain link does nothing, Android gets a second one that names the app.
+$("open").onclick=()=>{const c=current();if(!c)return;let left=false;const out=()=>{if(!document.hidden||left)return;left=true;if(shop.pa)remember(c)};
+  buzz(14);document.addEventListener("visibilitychange",out);location.href="phonepe://";
+  if(!ios)setTimeout(()=>{if(!left)location.href="intent://#Intent;scheme=phonepe;package=com.phonepe.app;end"},900);
+  setTimeout(()=>document.removeEventListener("visibilitychange",out),4000)};
 document.querySelectorAll("dialog").forEach(d=>d.onclick=e=>{if(e.target===d)d.close()});
 function setup(){$("pa").value=shop.pa||"";$("pn").value=shop.pn||"";$("qr").hidden=$("err").hidden=true;$("own").showModal()}
 $("payee").onclick=setup;
