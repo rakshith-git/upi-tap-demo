@@ -76,8 +76,9 @@ addEventListener("resize",()=>{reels="";draw()});
 function remember(c){const q={};c.q.forEach((n,i)=>{if(n)q[ITEMS[i][0]]=n});const k=orders();store.set(k,[...store.get(k,[]),{q,t:c.t}].slice(-20))}
 // The page only adds up. A pay button opens the app and nothing else; the customer scans the shop's own QR there.
 // If a link does nothing the next one is tried. Android's last one names the app, so a phone without it lands in the Play Store.
-const APPS={gpay:["com.google.android.apps.nbu.paisa.user","tez","gpay"],phonepe:["com.phonepe.app","phonepe"]};
-function openApp(k){const c=current();if(!c)return;const [pkg,...sch]=APPS[k],links=ios?[sch[0]+"://"]:[...sch.map(x=>x+"://"),`intent://#Intent;scheme=${sch[0]};package=${pkg};end`],focus=document.hasFocus();let left=false;
+// Google Pay ignores a bare tez:// link on Android, so it is started the way its home-screen icon starts it.
+const APPS={gpay:["tez://","intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.google.android.apps.nbu.paisa.user;end"],phonepe:["phonepe://","phonepe://","intent://#Intent;scheme=phonepe;package=com.phonepe.app;end"]};
+function openApp(k){const c=current();if(!c)return;const [iphone,...android]=APPS[k],links=ios?[iphone]:android,focus=document.hasFocus();let left=false;
   const out=()=>{if(document.hidden&&!left){left=true;remember(c)}},next=()=>{if(left||(focus&&!document.hasFocus()))return;const l=links.shift();if(l){location.href=l;setTimeout(next,700)}};
   buzz(14);document.addEventListener("visibilitychange",out);next();setTimeout(()=>document.removeEventListener("visibilitychange",out),4000)}
 $("gpay").onclick=()=>openApp("gpay");$("phonepe").onclick=()=>openApp("phonepe");
