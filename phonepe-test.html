@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>PhonePe share test</title><link rel="icon" href="data:,"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0 auto;max-width:460px;padding:18px 18px 60px;background:#fff;color:#12171a;font:500 16px/1.4 system-ui,sans-serif;color-scheme:light;display:grid;gap:14px}
+h1{font-size:23px;margin:0}p{margin:0}button{font:700 17px system-ui,sans-serif;min-height:52px;border:0;border-radius:16px;background:#5f259f;color:#fff;padding:8px 14px;touch-action:manipulation}
+.t{border-top:1px solid #dde2e5;padding-top:12px;display:grid;gap:8px}.r{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.r button{min-height:44px;font-size:14px;font-weight:600;background:#eef0f1;color:#12171a}.r .on{background:#12171a;color:#fff}
+.m{color:#59646c;font-size:14px;overflow-wrap:anywhere}#copy{background:#08814a}textarea{width:100%;font:15px system-ui;padding:10px;border:2px solid #c9d0d5;border-radius:12px;background:#fff;color:inherit}
+</style></head><body><h1>PhonePe share test</h1><p>Tap each one and pick <b>PhonePe</b>. You don't need to pay: stop when you see the amount, then come back and mark what happened.</p><p class="m" id="who"></p><div id="list" style="display:grid;gap:14px"></div>
+<textarea id="notes" rows="2" placeholder="Exact error wording, if any" aria-label="Notes"></textarea><button id="copy">Copy results</button><textarea id="out" rows="8" readonly hidden aria-label="Results"></textarea>
+<script src="qr.js"></script><script>
+const $=i=>document.getElementById(i),h=new URLSearchParams(location.hash.slice(1)),shop={pa:h.get("pa")||"",pn:h.get("pn")||"",mc:h.get("mc")||""};
+const enc=o=>"upi://pay?"+Object.entries(o).filter(e=>e[1]).map(([k,v])=>k+"="+encodeURIComponent(v).replace(/%40/g,"@")).join("&");
+const AMT="10.00",full=enc({...shop,am:AMT,cu:"INR"}),bare=enc({pa:shop.pa,pn:shop.pn});
+function pic(text,type,card){const q=qrcode(0,"M");q.addData(text);q.make();const n=q.getModuleCount(),z=card?Math.floor(760/n):16,w=card?1080:(n+8)*z,H=card?1920:w,c=document.createElement("canvas");c.width=w;c.height=H;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,w,H);
+  const ox=Math.floor((w-n*z)/2),oy=Math.floor((H-n*z)/2);x.fillStyle="#000";for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect(ox+k*z,oy+r*z,z,z);
+  if(card){x.textAlign="center";x.font="700 64px sans-serif";x.fillText(shop.pn||"Pay",w/2,360);x.font="400 40px sans-serif";x.fillText(shop.pa,w/2,1500)}
+  const b=atob(c.toDataURL(type,.95).split(",")[1]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new File([a],"pay-qr."+(type==="image/png"?"png":"jpg"),{type})}
+const T=[["A. PNG, amount filled in (what we use now)",()=>({files:[pic(full,"image/png")]})],["B. JPG, amount filled in",()=>({files:[pic(full,"image/jpeg")]})],["C. JPG that looks like a QR screenshot",()=>({files:[pic(full,"image/jpeg",1)]})],["D. JPG, no amount, like a normal shop QR",()=>({files:[pic(bare,"image/jpeg",1)]})],["E. JPG with the UPI ID as text",()=>({files:[pic(full,"image/jpeg",1)],text:shop.pa})],["F. Text only: the UPI ID",()=>({text:shop.pa})]];
+const M=["Not in the menu","Opened, nothing happened","Showed shop + amount","Error"],res={},say={};
+$("who").textContent=shop.pa?"Pays "+(shop.pn?shop.pn+", ":"")+shop.pa+" · ₹10":"This link has no UPI ID.";
+if(shop.pa)T.forEach(([l,f],i)=>{const k=l[0],d=document.createElement("div");d.className="t";const b=document.createElement("button");b.textContent=l;b.id="v"+k;const m=document.createElement("p");m.className="m";m.setAttribute("role","status");const r=document.createElement("div");r.className="r";
+  M.forEach(v=>{const x=document.createElement("button");x.textContent=v;x.onclick=()=>{res[k]=v;[...r.children].forEach(y=>y.classList.toggle("on",y===x))};r.append(x)});const data=f();
+  b.onclick=async()=>{if(!navigator.canShare||!navigator.canShare(data)){say[k]=m.textContent="This browser can't share this one.";return}try{await navigator.share(data);say[k]=m.textContent="Handed over. Mark what you saw."}catch(e){say[k]=m.textContent=e.name==="AbortError"?"Closed without choosing an app.":e.name+": "+e.message}};d.append(b,m,r);$("list").append(d)});
+$("copy").onclick=async()=>{const o=["PhonePe share test",...T.map(([l])=>l+": "+(res[l[0]]||"not marked")+(say[l[0]]?" ["+say[l[0]]+"]":"")),"Notes: "+$("notes").value,navigator.userAgent].join("\n");$("out").value=o;$("out").hidden=false;try{await navigator.clipboard.writeText(o);$("copy").textContent="Copied"}catch{$("out").select()}};
+</script></body></html>

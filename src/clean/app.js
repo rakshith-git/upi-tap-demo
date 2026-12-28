@@ -10,13 +10,13 @@ const paise=(q,t)=>Math.round(Number(t||0)*100)+q.reduce((s,n,i)=>s+n*ITEMS[i][2
 const money=p=>p%100?(p/100).toFixed(2):String(p/100);
 const words=(q,t)=>[...q.flatMap((n,i)=>n?[n+" "+ITEMS[i][3]]:[]),...(Number(t)?["₹"+money(Math.round(t*100))+" extra"]:[])].join(", ");
 // The payment travels as a QR picture handed to the UPI app. It is drawn ahead of time so the tap is instant.
-const CAP=200000;let pic=null,picFor="",picUrl="",timer=0;
+const CAP=200000;let pic=null,picFor="",timer=0;
 const payText=p=>"upi://pay?"+enc({pa:shop.pa,pn:shop.pn,mc:shop.mc,am:(p/100).toFixed(2),cu:"INR"});
 function paint(p){const t=payText(p);if(t===picFor&&pic)return pic;if(!window.qrcode)return null;
   const q=qrcode(0,"M");q.addData(t);q.make();const n=q.getModuleCount(),z=16,c=document.createElement("canvas");c.width=c.height=(n+8)*z;const x=c.getContext("2d");
   x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#000";for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+4)*z,(r+4)*z,z,z);
   const u=c.toDataURL("image/png"),b=atob(u.split(",")[1]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
-  pic=new File([a],"pay-qr.png",{type:"image/png"});picFor=t;picUrl=u;return pic}
+  pic=new File([a],"pay-qr.png",{type:"image/png"});picFor=t;return pic}
 const warm=()=>{clearTimeout(timer);timer=setTimeout(()=>{const c=current();if(c&&shop.pa&&c.p<=CAP)paint(c.p)},180)};
 function readShop(){const p=new URLSearchParams(location.hash.slice(1)),pa=p.get("pa")||"",mc=p.get("mc")||"";
   shop=valid(pa)?{pa,pn:(p.get("pn")||"").slice(0,60),mc:/^\d{4}$/.test(mc)?mc:""}:{};
@@ -86,14 +86,10 @@ function back(){els.forEach(e=>e.el.firstChild.getAnimations().forEach(a=>a.canc
 addEventListener("pageshow",back);addEventListener("resize",()=>{reels="";draw()});
 function remember(c){const q={};c.q.forEach((n,i)=>{if(n)q[ITEMS[i][0]]=n});const k="orders:"+shop.pa;store.set(k,[...store.get(k,[]),{q,t:c.t}].slice(-20))}
 function ready(){const c=current();if(!c||c.p>CAP)return null;if(!shop.pa){setup();return null}return c}
-function showPic(c){if(!paint(c.p))return;$("shot").src=$("save").href=picUrl;$("shotsum").textContent="₹"+money(c.p);$("saved").textContent="Save it, then pick it from the gallery in your UPI app's scanner.";$("pics").showModal()}
-let busy=false;
+let busy=false;const say=t=>{$("send").textContent=t;setTimeout(()=>draw(),2600)};
 $("send").onclick=async()=>{const c=ready();if(!c||busy)return;const f=paint(c.p);if(!f)return;
-  if(!navigator.canShare||!navigator.canShare({files:[f]})){showPic(c);return}
-  buzz(14);busy=true;try{await navigator.share({files:[f]});remember(c);leave()}catch(e){if(e.name!=="AbortError")showPic(c)}busy=false};
-$("show").onclick=()=>{const c=ready();if(c)showPic(c)};
-$("save").onclick=()=>{const c=current();if(c)remember(c);$("saved").textContent="Saved. Open your UPI app's scanner, tap the gallery icon and pick it."};
-$("done").onclick=()=>$("pics").close();
+  if(!navigator.canShare||!navigator.canShare({files:[f]})){say("Open this page in Chrome");return}
+  buzz(14);busy=true;try{await navigator.share({files:[f]});remember(c);leave()}catch(e){if(e.name!=="AbortError")say("Didn't open. Tap again")}busy=false};
 document.querySelectorAll("dialog").forEach(d=>d.onclick=e=>{if(e.target===d)d.close()});
 function setup(){$("pa").value=shop.pa||"";$("pn").value=shop.pn||"";$("qr").hidden=$("err").hidden=true;$("own").showModal()}
 $("payee").onclick=setup;
