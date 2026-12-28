@@ -1,6 +1,6 @@
 /* One screen: food grid, steel tray, total. White ground, colour comes only from the food and one cardamom green. */
 @font-face{font-family:Fig;src:url(data:font/woff2;base64,%FONT%) format("woff2")}
-:root{--bg:#fff;--ink:#12171a;--mute:#626d75;--soft:#f0f2f3;--go:#08814a;--on:#fff;--steel:#c3ccd3;--steel2:#95a1ab;--steam:#c5ccd2;--mix:15%;--dock:222px;
+:root{--bg:#fff;--ink:#12171a;--mute:#626d75;--soft:#f0f2f3;--go:#08814a;--on:#fff;--steel:#c3ccd3;--steel2:#95a1ab;--steam:#c5ccd2;--mix:15%;--dock:244px;
 --spring:linear(0,.24 7%,.68 16%,.98 25%,1.1 34%,1.11 40%,1.04 54%,.99 68%,1);--out:cubic-bezier(.2,.8,.2,1);--sb:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#101415;--ink:#f1f4f5;--mute:#9aa5ac;--soft:#20272a;--go:#2fc583;--on:#06130c;--steel:#7c8992;--steel2:#525d65;--steam:#5a656d;--mix:24%;color-scheme:dark}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -69,13 +69,14 @@ svg g{transform-box:fill-box;transform-origin:50% 100%}
 #dots circle{fill:var(--ink);transform-box:fill-box;transform-origin:center;transition:transform .34s var(--spring)}
 .typing #dots .e{transform:scale(0)}.typing #dots .k{transform:scale(1.15)}
 #pay{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-#pay button{height:58px;border-radius:29px;display:grid;place-content:center;justify-items:center;gap:3px;font-size:19px;line-height:1.1;letter-spacing:-.01em;background:var(--go);color:var(--on);transition:background .2s,color .2s,transform .3s var(--spring)}
-#pay span{font-size:13px;letter-spacing:0;white-space:nowrap}
+#pay button{height:58px;border-radius:29px;display:grid;place-content:center;justify-items:center;font-size:20px;letter-spacing:-.01em;background:var(--go);color:var(--on);transition:background .2s,color .2s,transform .3s var(--spring)}
+#how{margin:9px 0 0;text-align:center;font-size:14px;line-height:17px;color:var(--mute);white-space:nowrap}
+.snap{position:relative;place-items:center;padding:16px;border-radius:14px;background:var(--soft);color:var(--ink);font-size:16px;font-weight:600}.snap input{position:absolute;inset:0;height:100%;opacity:0;padding:0}.snap:focus-within{outline:3px solid var(--go)}
 #pay button:active{transform:scale(.95);transition:transform .06s}
 #pay button:focus-visible{outline-color:var(--ink);outline-offset:3px}
-#pay button.off{background:var(--soft);color:var(--mute)}
+#pay.off button{background:var(--soft);color:var(--mute)}
 @media(max-width:375px){.lab{font-size:14px}}
-@media(max-height:680px){:root{--dock:196px}body{grid-template-rows:52px minmax(0,1fr) calc(var(--dock) + var(--sb))}#tray{height:66px}.it,.it svg{height:52px;width:50px}.coin{margin-top:18px}#row{margin-top:12px;height:48px}#dots{width:48px;height:48px}#pay{margin-top:8px}#pay button{height:52px}#dock{padding-bottom:calc(10px + var(--sb))}.add{padding:8px 4px 6px}header{padding-top:4px}}
+@media(max-height:680px){:root{--dock:216px}body{grid-template-rows:52px minmax(0,1fr) calc(var(--dock) + var(--sb))}#tray{height:66px}.it,.it svg{height:52px;width:50px}.coin{margin-top:18px}#row{margin-top:12px;height:48px}#dots{width:48px;height:48px}#pay{margin-top:8px}#pay button{height:52px}#how{margin-top:6px}#dock{padding-bottom:calc(10px + var(--sb))}.add{padding:8px 4px 6px}header{padding-top:4px}}
 
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:480px;border-radius:28px 28px 0 0;background:var(--bg);color:var(--ink);font:500 16px/1.4 system-ui,sans-serif}
 dialog[open]{animation:up .36s var(--out)}@keyframes up{from{transform:translateY(100%)}}

@@ -7,4 +7,4 @@ self.addEventListener("fetch",e=>{const r=e.request,u=new URL(r.url);if(r.method
     const fresh=fetch(key,{cache:"no-cache"}).then(async n=>{if(!n.ok)return n;const t=await n.clone().text(),was=old&&await old.clone().text();await c.put(key,n.clone());
       if(old&&was!==t)for(const w of await clients.matchAll())if(new URL(w.url).pathname===key)w.postMessage("new");return n});
     if(old){e.waitUntil(fresh.catch(()=>{}));return old.clone()}return fresh})());
-  else if((u.pathname.includes("/img/")||u.pathname.endsWith("/qr.js")))e.respondWith(caches.open(C).then(async c=>await c.match(r)||fetch(r).then(n=>{if(n.ok)c.put(r,n.clone());return n})))});
+  else if((u.pathname.includes("/img/")||/\/(js)?qr\.js$/.test(u.pathname)))e.respondWith(caches.open(C).then(async c=>await c.match(r)||fetch(r).then(n=>{if(n.ok)c.put(r,n.clone());return n})))});

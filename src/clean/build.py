@@ -8,7 +8,7 @@ from art import ART
 SHOP="Tapri"
 ITEMS=[["chai","Cutting chai",15,"chai"],["samosa","Samosa",20,"samosa"],["coffee","Filter coffee",25,"coffee"],["vadapav","Vada pav",30,"vada pav"],["idli","Idli vada",50,"idli vada"],["dosa","Masala dosa",80,"dosa"],["poha","Poha",35,"poha"],["coldcoffee","Cold coffee",70,"cold coffee"],["lassi","Lassi",45,"lassi"]]
 read=lambda p:open(p,encoding="utf-8").read()
-ui=SHOP+"0123456789₹., Your usual Last time Tap what you're having Google Pay PhonePe Amount filled in Scan the shop's QR is the limit Open this page in Chrome Didn't open. Tap again Who gets the money? Save and make QR"
+ui=SHOP+"0123456789₹., Your usual Last time Tap what you're having Google Pay PhonePe Then scan the shop's QR and pay Set up your shop Save and make QR"
 def font(t):
     f=instancer.instantiateVariableFont(TTFont("src/fonts/Figtree.ttf"),{"wght":620});o=subset.Options();o.flavor="woff2";o.layout_features=["kern"];o.hinting=False;o.name_IDs=[]
     s=subset.Subsetter(o);s.populate(text=t);s.subset(f);assert all(ord(c) in f.getBestCmap() for c in t),[c for c in t if ord(c) not in f.getBestCmap()]
@@ -26,8 +26,8 @@ h=f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="vie
 <main><ul id="menu">{lis}</ul><div id="keys" role="group" aria-label="Type an amount">{keys}</div></main>
 <div id="dock"><div id="tray"><span id="hint">Tap what you're having</span><span id="last" hidden></span><div id="items"></div><div id="lip"></div></div>
 <div id="row"><span id="sum" aria-hidden="true"></span><button id="dots" aria-label="Type an amount"><svg width="26" height="26" aria-hidden="true">{dots}</svg></button></div>
-<div id="pay"><button id="send">Google Pay<span>Amount filled in</span></button><button id="open">PhonePe<span>Scan the shop's QR</span></button></div></div>
-<dialog id="own" aria-label="Shop owner setup"><h2>Who gets the money?</h2><form id="form" class="pad"><label>UPI ID, or the full upi:// text from the shop's QR<input id="pa" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="shopname@bank"></label><label>Name on the UPI account<input id="pn" autocomplete="off" maxlength="60"></label><p id="err" role="alert" hidden></p><button class="solid">Save and make QR</button><div id="qr" hidden><img id="qrimg" alt="QR code for this shop"><span>Scan with any UPI app</span></div></form></dialog>
+<div id="pay"><button id="gpay">Google Pay</button><button id="phonepe">PhonePe</button></div><p id="how"></p></div>
+<dialog id="own" aria-label="Shop owner setup"><h2>Set up your shop</h2><form id="form" class="pad"><label class="snap"><input id="photo" type="file" accept="image/*">Read it from a photo of your payment QR</label><label>UPI ID<input id="pa" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="shopname@bank"></label><label>Shop name<input id="pn" autocomplete="off" maxlength="60"></label><p id="err" role="alert" hidden></p><button class="solid">Save and make QR</button><div id="qr" hidden><img id="qrimg" alt="QR code for this shop"><span>Customers scan this to add up their order</span></div></form></dialog>
 <script>{js}</script></body></html>'''
 open("clean.html","w",encoding="utf-8",newline="\n").write(h)
 print("clean.html",len(h.encode()),"gzip",len(gzip.compress(h.encode(),9)))
