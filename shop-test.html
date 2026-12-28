@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Shop payment test</title><link rel="icon" href="data:,"><style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0 auto;max-width:460px;padding:18px 18px 60px;background:#fff;color:#12171a;font:500 16px/1.4 system-ui,sans-serif;color-scheme:light;display:grid;gap:16px}
+h1{font-size:23px;margin:0}h2{font-size:18px;margin:0}p{margin:0}section{display:grid;gap:10px}
+button,.file{font:700 17px system-ui,sans-serif;min-height:54px;border:0;border-radius:16px;background:#eef0f1;color:#12171a;display:grid;place-items:center;padding:8px 14px;text-align:center;cursor:pointer;touch-action:manipulation}
+.main{background:#08814a;color:#fff}input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+textarea,input[type=text]{width:100%;font:16px system-ui;padding:12px;border:2px solid #c9d0d5;border-radius:14px;background:#fff;color:inherit}
+:focus-visible,input:focus-visible+.file{outline:3px solid #1a66d6;outline-offset:2px}
+#shop{background:#eaf6ef;border-radius:16px;padding:14px;overflow-wrap:anywhere}#shop b{font-size:20px;display:block}
+.t{border-top:1px solid #dde2e5;padding-top:14px}.t .r{display:grid;grid-template-columns:1fr 1fr;gap:8px}.t .r button{min-height:46px;font-size:15px}
+.r .on{background:#12171a;color:#fff}small,.m{color:#59646c;font-size:14px}.amt{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:700}.amt input{width:110px;font-size:20px;font-weight:700}
+</style></head><body>
+<h1>Shop payment test</h1>
+<section id="s1"><h2>1. Read the shop's QR</h2>
+<div><input type="file" id="cam" accept="image/*" capture="environment"><label class="file main" for="cam">Take a photo of the QR</label></div>
+<div><input type="file" id="gal" accept="image/*"><label class="file" for="gal">Pick a photo from the gallery</label></div>
+<textarea id="txt" rows="2" placeholder="or paste the upi://pay?... text, or a UPI ID" autocapitalize="none" spellcheck="false"></textarea><button id="use">Use this text</button><p id="msg" role="status"></p></section>
+<section id="s2" hidden><div id="shop"><b id="name"></b><span id="id"></span><br><small id="more"></small></div>
+<label class="amt">&#8377;<input type="text" id="amt" inputmode="decimal" value="10"></label>
+<h2>2. Try each once, in this order</h2><small>Real money. Check the shop's name before entering your PIN. Stop if you get two security errors.</small>
+<div id="tests"></div>
+<h2>3. Send me the results</h2><textarea id="notes" rows="3" placeholder="Exact error wording, did the soundbox speak, what the owner said"></textarea><button class="main" id="copy">Copy results</button><textarea id="out" rows="8" readonly hidden></textarea></section>
+<script src="qr.js"></script><script>
+const $=i=>document.getElementById(i),ios=/iPhone|iPad|iPod/.test(navigator.userAgent),okId=s=>/^[a-z0-9._-]{2,}@[a-z0-9.-]{2,}$/i.test(s);
+let shop=null,keys="",res={},say={};
+const enc=o=>Object.entries(o).filter(e=>e[1]).map(([k,v])=>k+"="+encodeURIComponent(v).replace(/%40/g,"@")).join("&");
+const amount=()=>{const a=Number($("amt").value);return a>=1&&a<=2000?a.toFixed(2):null};
+const ref=()=>"TAPRI"+Date.now();
+// Only the shop's identity is reused. Scan-only fields (mode, sign) are left out: these payments are not scans.
+const query=a=>enc({pa:shop.pa,pn:shop.pn,mc:shop.mc,tr:shop.mc?ref():"",am:a,cu:"INR"});
+const app=(pkg,scheme)=>a=>{location.href=ios?scheme+query(a):`intent://pay?${query(a)}#Intent;scheme=upi;package=${pkg};end`};
+async function checkout(a){if(!window.PaymentRequest)throw Error("This browser has no Payment Request support.");
+  const d={pa:shop.pa,pn:shop.pn||"Shop",tr:ref(),url:location.origin+location.pathname,mc:shop.mc,tn:"Test payment"};if(!d.mc)delete d.mc;
+  const q=new PaymentRequest([{supportedMethods:"https://tez.google.com/pay",data:d}],{total:{label:"Total",amount:{currency:"INR",value:a}}});
+  const r=await q.show();let t=r.details&&r.details.tezResponse,s="";try{s=JSON.parse(t).Status||""}catch{}await r.complete(/success/i.test(s)?"success":"fail");return"Page was told: "+(s||"no status")}
+let pic=null;
+function drawPic(){pic=null;const a=amount();if(!a||!shop)return;const q=qrcode(0,"M");q.addData("upi://pay?"+enc({pa:shop.pa,pn:shop.pn,mc:shop.mc,am:a,cu:"INR"}));q.make();const n=q.getModuleCount(),z=16,c=document.createElement("canvas");c.width=c.height=(n+8)*z;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#000";for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+4)*z,(r+4)*z,z,z);c.toBlob(b=>pic=new File([b],"pay-qr.png",{type:"image/png"}))}
+async function share(){if(!pic||!navigator.canShare||!navigator.canShare({files:[pic]}))throw Error("This browser can't share pictures.");await navigator.share({files:[pic]});return"Handed over"}
+const T=[["phonepe","PhonePe button",app("com.phonepe.app","phonepe://pay?")],["gpay","GPay button",app("com.google.android.apps.nbu.paisa.user","tez://upi/pay?")],["checkout","Google's website checkout",checkout],["share","Share QR picture (works for personal IDs)",share],["scan","Scan the shop's QR normally",null]];
+$("tests").style.cssText="display:grid;gap:14px";
+T.forEach(([k,l,f])=>{const d=document.createElement("div");d.className="t";d.style.cssText="display:grid;gap:8px";const b=document.createElement(f?"button":"p");b.textContent=f?l:l+" (only if something above failed)";if(f){b.className="main";b.id="t-"+k}
+  const m=document.createElement("p");m.className="m";m.setAttribute("role","status");const r=document.createElement("div");r.className="r";
+  for(const v of["Worked","Failed"]){const x=document.createElement("button");x.textContent=v;x.onclick=()=>{res[k]=res[k]===v?"":v;[...r.children].forEach(y=>y.classList.toggle("on",y.textContent===res[k]));save()};r.append(x)}
+  if(f)b.onclick=async()=>{const a=amount();if(!a){m.textContent="Enter ₹1 to ₹2,000.";return}m.textContent="Opening…";try{m.textContent=await f(a)||"Opened. Come back and mark the result."}catch(e){m.textContent=e.name+": "+e.message}say[k]=m.textContent;save()};
+  d.append(b,m,r);$("tests").append(d)});
+const save=()=>{try{localStorage.setItem("shoptest",JSON.stringify({shop:shop&&shop.pa,res,say,notes:$("notes").value}))}catch{}};
+$("notes").oninput=save;$("amt").oninput=drawPic;
+function use(t){t=t.trim();let s=null;
+  if(/^upi:/i.test(t)){const q=new URLSearchParams(t.slice(t.indexOf("?")+1));const g=k=>(q.get(k)||"").trim();s={pa:g("pa"),pn:g("pn").slice(0,60),mc:/^\d{4}$/.test(g("mc"))&&g("mc")!=="0000"?g("mc"):""};keys=[...q.keys()].join(", ")}
+  else if(okId(t)){s={pa:t,pn:"",mc:""};keys="ID only"}
+  if(!s||!okId(s.pa)){$("msg").textContent=t?"That QR isn't a plain UPI QR. It says: "+t.slice(0,120):"Nothing to read yet.";return}
+  if(!shop||shop.pa!==s.pa){res={};say={};$("notes").value="";try{const o=JSON.parse(localStorage.getItem("shoptest"));if(o&&o.shop===s.pa){res=o.res||{};say=o.say||{};$("notes").value=o.notes||""}}catch{}
+    document.querySelectorAll("#tests .t").forEach((d,i)=>{[...d.lastChild.children].forEach(y=>y.classList.toggle("on",y.textContent===res[T[i][0]]));d.children[1].textContent=say[T[i][0]]||""})}
+  history.replaceState(null,"","#"+enc(s));shop=s;$("msg").textContent="Got it.";$("name").textContent=s.pn||"No name in the QR";$("id").textContent=s.pa;$("more").textContent=(s.mc?"Business category "+s.mc:"No business category in the QR")+" · fields: "+keys;$("s2").hidden=false;drawPic();save();$("s2").scrollIntoView({behavior:"smooth"})}
+async function read(f){if(!f)return;$("msg").textContent="Reading…";try{const im=await createImageBitmap(f);
+    if("BarcodeDetector"in window){try{const r=await new BarcodeDetector({formats:["qr_code"]}).detect(im);if(r.length)return use(r[0].rawValue)}catch{}}
+    if(!window.jsQR)await new Promise((y,n)=>{const s=document.createElement("script");s.src="jsqr.js";s.onload=y;s.onerror=n;document.head.append(s)});
+    for(const w of[1000,1600,600]){const k=Math.min(1,w/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;const x=c.getContext("2d");x.drawImage(im,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),r=jsQR(d.data,c.width,c.height);if(r)return use(r.data)}
+    $("msg").textContent="Couldn't find a QR. Get closer, avoid glare and try again."}catch(e){$("msg").textContent="Couldn't open that picture."}}
+for(const i of["cam","gal"])$(i).onchange=e=>{read(e.target.files[0]);e.target.value=""};
+$("use").onclick=()=>use($("txt").value);
+$("copy").onclick=async()=>{const o=["Shop: "+(shop.pn||"no name")+" / "+shop.pa,"Category: "+(shop.mc||"none")+" / fields: "+keys,...T.map(([k,l])=>l+": "+(res[k]||"not marked")+(say[k]?" ["+say[k]+"]":"")),"Notes: "+$("notes").value,"Phone: "+navigator.userAgent].join("\n");$("out").value=o;$("out").hidden=false;try{await navigator.clipboard.writeText(o);$("copy").textContent="Copied"}catch{$("out").select()}};
+{const h=new URLSearchParams(location.hash.slice(1));if(h.get("pa"))use("upi://pay?"+enc({pa:h.get("pa"),pn:h.get("pn"),mc:h.get("mc")}));}
+</script></body></html>
