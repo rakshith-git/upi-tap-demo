@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Open GPay test</title><link rel="icon" href="data:,"><style>
+body{font:17px/1.4 system-ui;margin:0 auto;max-width:480px;padding:20px;color:#12171a;background:#fff}h1{font-size:24px;margin:0 0 6px}p{margin:0 0 16px}
+button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:60px;margin:0 0 10px;padding:0 18px;border:0;border-radius:16px;background:#f0f2f3;color:inherit;font:600 19px system-ui}
+span{font-size:14px;font-weight:500;color:#59646c;text-align:right}</style></head><body>
+<h1>Which one opens GPay?</h1><p>Tap each letter, then come back here. No payment is made. Tell me the letters that open GPay and what screen you see.</p><div id="list"></div>
+<script>
+const P="com.google.android.apps.nbu.paisa.user",here=location.href.split(/[?#]/)[0],
+link=(rest,scheme)=>`intent://${rest}#Intent;scheme=${scheme};package=${P};S.browser_fallback_url=${encodeURIComponent(here+"#no")};end`;
+const T=[["A",link("tez.google.com/","https")],["B",link("pay.google.com/","https")],["C",link("upi/","tez")],["D",link("upi/pay","tez")],["E",link("upi/pay","gpay")],["F",`intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${P};S.browser_fallback_url=${encodeURIComponent(here+"#no")};end`]];
+let now=null;
+for(const [k,u] of T){const b=document.createElement("button"),s=document.createElement("span");b.append(k,s);b.onclick=()=>{now=s;s.textContent="Trying";history.replaceState(null,"",here);location.href=u;setTimeout(()=>{if(s.textContent==="Trying")s.textContent="Nothing opened"},2500)};document.getElementById("list").append(b)}
+addEventListener("hashchange",()=>{if(location.hash==="#no"&&now)now.textContent="GPay refused it"});
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&now)now.textContent="Something opened"});
+</script></body></html>
